@@ -22,6 +22,9 @@ jobs:
           git config user.email "studio-migration@users.noreply.github.com"
           for major in 18 19 20 21; do
             npx ng update @angular/core@$major @angular/cli@$major --allow-dirty
+            if [ "$major" = 21 ]; then
+              python3 -c 'from pathlib import Path; p=Path("src/app/components/config-merger.component.html"); s=p.read_text(); assert "trackIndex(i, sub)" in s and "trackIndex(i, g)" in s; p.write_text(s.replace("trackIndex(i, sub)", "$index").replace("trackIndex(i, g)", "$index"))'
+            fi
             npm run build:prod
             git add -A
             git commit -m "Migrate Angular to $major"
