@@ -1,20 +1,7 @@
 
 import { Injectable } from '@angular/core';
 
-// Declare global jsyaml from the CDN script
-interface JsYamlOptions {
-  lineWidth?: number;
-  noRefs?: boolean;
-  quotingType?: string;
-  sortKeys?: (a: string, b: string) => number;
-}
-
-interface JsYaml {
-  load(content: string): MihomoConfig;
-  dump(content: MihomoConfig, options?: JsYamlOptions): string;
-}
-
-declare const jsyaml: JsYaml;
+import { load, dump } from 'js-yaml';
 
 export interface MihomoProxy {
   name: string;
@@ -89,7 +76,11 @@ export class YamlProcessorService {
 
   parse(content: string): MihomoConfig {
     try {
-      return jsyaml.load(content) as MihomoConfig;
+      const value: unknown = load(content);
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected YAML mapping');
+      const config = value as MihomoConfig;
+      if (config.proxies !== undefined && (!Array.isArray(config.proxies) || config.proxies.some(p => !p || typeof p.name !== 'string' || !p.name.trim() || typeof p.type !== 'string'))) throw new Error('Invalid proxies');
+      return config;
     } catch (_) {
       console.error('YAML Parse Error', _);
       throw new Error('Invalid YAML format');
@@ -118,7 +109,7 @@ export class YamlProcessorService {
         return a.localeCompare(b);
       };
 
-      const yamlStr = jsyaml.dump(content, { 
+      const yamlStr = dump(content, { 
         lineWidth: -1, 
         noRefs: true, 
         quotingType: '"',
@@ -191,6 +182,11 @@ export class YamlProcessorService {
     const userProxies = Array.isArray(user.proxies) ? user.proxies : [];
     const templateProxies = Array.isArray(template.proxies) ? template.proxies : [];
     result.proxies = [...templateProxies, ...userProxies];
+    const names = new Set<string>();
+    for (const proxy of result.proxies) {
+      if (names.has(proxy.name)) throw new Error('Duplicate proxy: ' + proxy.name);
+      names.add(proxy.name);
+    }
 
     for (const key in user) {
       if (Object.prototype.hasOwnProperty.call(user, key)) {

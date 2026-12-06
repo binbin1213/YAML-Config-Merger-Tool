@@ -12,7 +12,7 @@ proxy-providers:
     interval: 86400
     health-check:
       enable: true
-      url: https://sfojdgs18.syzagk.com:8888/api/v1/client/subscribe?token=c9b43bd076e168646b156834f7505997
+      url: https://www.gstatic.com/generate_204
       interval: 300
     proxy: 直连
 
@@ -33,11 +33,11 @@ allow-lan: true
 mode: rule
 log-level: info
 
-external-controller: 0.0.0.0:9090
+external-controller: 127.0.0.1:9090
 # external-ui: ui
 # external-ui-name: zashboard
 # external-ui-url: https://gh-proxy.com/github.com/Zephyruso/zashboard/archive/refs/heads/gh-pages.zip
-secret: "123456"
+secret: "CHANGE_ME_BEFORE_USE"
 
 # ========================
 # DNS 设置
@@ -47,7 +47,7 @@ dns:
   listen: 0.0.0.0:7874
   ipv6: true
   enhanced-mode: fake-ip
-  fake-ip-range: 198.20.0.1/16
+  fake-ip-range: 198.18.0.1/16
   nameserver:
     - 223.5.5.5
   fake-ip-filter-mode: blacklist

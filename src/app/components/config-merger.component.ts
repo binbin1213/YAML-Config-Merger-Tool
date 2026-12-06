@@ -1,7 +1,7 @@
 import { Component, signal, inject, AfterViewInit, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+
 import { YamlProcessorService } from '../services/yaml-processor.service';
 import { HighlightService } from '../services/highlight.service';
 
@@ -20,7 +20,7 @@ export class ConfigMergerComponent implements AfterViewInit {
 
   private yamlProcessor = inject(YamlProcessorService);
   private highlightService = inject(HighlightService);
-  private sanitizer = inject(DomSanitizer);
+
 
   // 模板配置
   templateConfig = signal<string>('');
@@ -28,7 +28,7 @@ export class ConfigMergerComponent implements AfterViewInit {
 
   // 输出
   mergedConfig = signal<string>('');
-  highlightedOutput = signal<SafeHtml>('');
+  highlightedOutput = signal<string>('');
 
   // 状态
   isProcessing = signal<boolean>(false);
@@ -52,10 +52,12 @@ export class ConfigMergerComponent implements AfterViewInit {
 
   onTemplateChange(content: string) {
     this.templateConfig.set(content);
+    this.invalidateResult();
   }
 
   onCustomConfigChange(content: string) {
     this.customConfig.set(content);
+    this.invalidateResult();
   }
 
   async onFileUpload(event: Event) {
@@ -71,7 +73,13 @@ export class ConfigMergerComponent implements AfterViewInit {
     }
   }
 
+  private invalidateResult() {
+    this.mergedConfig.set('');
+    this.highlightedOutput.set('');
+  }
+
   async mergeConfigs() {
+    this.invalidateResult();
     if (!this.templateConfig() || !this.customConfig()) {
       this.error.set('请提供模板配置和自定义配置');
       return;
@@ -125,7 +133,7 @@ export class ConfigMergerComponent implements AfterViewInit {
   private updateHighlight() {
     if (this.outputPreview && this.mergedConfig()) {
       const highlighted = this.highlightService.highlight(this.mergedConfig(), 'yaml');
-      this.highlightedOutput.set(this.sanitizer.bypassSecurityTrustHtml(highlighted));
+      this.highlightedOutput.set(highlighted);
     }
   }
 
@@ -150,6 +158,7 @@ proxies: []
 proxy-groups:
   - name: "PROXY"
     type: select
+    include-all: true
     proxies:
       - DIRECT
 

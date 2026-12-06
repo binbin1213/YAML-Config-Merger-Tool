@@ -38,6 +38,6 @@ export class HighlightService {
         return Prism.highlight(text, Prism.languages[language], language);
       }
     }
-    return text;
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 }
