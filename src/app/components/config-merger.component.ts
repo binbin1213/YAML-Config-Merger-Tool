@@ -1,8 +1,9 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { rewriteGroupReferences } from '../core/group-references';
 import { load, dump } from 'js-yaml';
-import { mergeConfigs, MergeResult, Conflict } from '../core/merge-engine';
+import { mergeConfigs, MergeResult, Conflict, parse } from '../core/merge-engine';
 @Component({selector:'app-config-merger',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./config-merger.component.html',styleUrls:['./config-merger.component.css']})
 export class ConfigMergerComponent {
   template = 'mixed-port: 7890\nmode: rule\nproxies: []\nproxy-groups:\n  - name: PROXY\n    type: select\n    include-all: true\n    proxies: [DIRECT]\nrules:\n  - MATCH,PROXY\n';
@@ -41,7 +42,7 @@ export class ConfigMergerComponent {
   openGroups():void {
     this.section='groups';this.groupError='';this.groups=[];
     try {
-      const root=load(this.template) as Record<string,unknown>;
+      const root=parse(this.template);
       if(!root || typeof root!=='object' || Array.isArray(root)) throw new Error();
       const items=root['proxy-groups'] ?? [];
       if(!Array.isArray(items)) throw new Error();
@@ -54,7 +55,7 @@ export class ConfigMergerComponent {
   addGroup():void { this.groups.push({name:'',type:'select',proxies:'DIRECT',use:'',includeAll:false,original:{}}); }
   applyGroups():void {
     try {
-      const root=load(this.template) as Record<string,unknown>;
+      const root=parse(this.template);
       if(!root || typeof root!=='object' || Array.isArray(root)) throw new Error();
       const names=new Set<string>();
       root['proxy-groups']=this.groups.map(g=>{
@@ -68,13 +69,16 @@ export class ConfigMergerComponent {
         if(g.includeAll) out['include-all']=true; else delete out['include-all'];
         return out;
       });
+      const renames = new Map<string,string>();
+      for(const g of this.groups) if(typeof g.original['name']==='string' && g.original['name']!==g.name.trim()) renames.set(g.original['name'],g.name.trim());
+      rewriteGroupReferences(root,renames);
       this.template=dump(root,{lineWidth:-1});this.invalidate();this.section='workspace';
     } catch {this.groupError='无法应用：请检查名称、类型和重复组名';}
   }
   get diffRows(): {key:string;kind:string;before:string;after:string}[] {
     if(!this.result?.yaml)return [];
     try {
-      const a=load(this.template) as Record<string,unknown>, b=load(this.result.yaml) as Record<string,unknown>;
+      const a=parse(this.template), b=load(this.result.yaml) as Record<string,unknown>;
       return [...new Set([...Object.keys(a),...Object.keys(b)])].map(key=>{
         const before=Object.hasOwn(a,key)?dump(a[key],{lineWidth:-1}):'';
         const after=Object.hasOwn(b,key)?dump(b[key],{lineWidth:-1}):'';

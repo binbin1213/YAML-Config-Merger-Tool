@@ -23,9 +23,9 @@ function named(v: unknown, label: string): Mapping[] {
     return m;
   });
 }
-function parse(text: string): Mapping {
+export function parse(text: string): Mapping {
   if (text.length > 2000000) throw new Error('单份配置超过 200 万字符');
-  const root = mapping(load(text, { schema: JSON_SCHEMA }), 'YAML');
+  const root = mapping(load(text, { schema: DEFAULT_SCHEMA }), 'YAML');
   // Reject cyclic aliases and bound expanded size before serialization.
   let count = 0;
   const active = new Set<object>();
@@ -41,6 +41,7 @@ function parse(text: string): Mapping {
   return root;
 }
 export function mergeConfigs(template: string, subscriptions: string[], options: MergeOptions): MergeResult {
+  if (subscriptions.length > 30 || template.length + subscriptions.reduce((n,s)=>n+s.length,0)>5000000) throw new Error('输入总量超限');
   const config = parse(template);
   const diagnostics: Diagnostic[] = [];
   const report = (level: Diagnostic['level'], message: string) => diagnostics.push({level, message});

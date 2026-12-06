@@ -19,3 +19,8 @@ jobs:
       - run: npx tsc --noEmit -p tsconfig.app.json
       - run: npm run build:prod
       - run: npm test -- --watch=false --browsers=ChromeHeadless
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-preview
+          path: dist/yaml-config-merger-tool/browser
+          if-no-files-found: error

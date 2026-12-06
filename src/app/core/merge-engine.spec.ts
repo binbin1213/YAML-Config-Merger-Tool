@@ -10,3 +10,10 @@ describe('mergeConfigs',()=>{
  it('blocks missing references',()=>expect(mergeConfigs('proxy-groups: [{name: P, type: select, proxies: [missing]}]',[],options).yaml).toBe(''));
  it('blocks cycles',()=>expect(mergeConfigs('proxy-groups: [{name: P, type: select, proxies: [P]}]',[],options).yaml).toBe(''));
 });
+describe('engine boundaries',()=>{
+ const o={conflict:'error' as const,compatibility:false};
+ it('supports merge keys',()=>expect(mergeConfigs('base: &b {type: select}\nproxy-groups: [{<<: *b, name: P, proxies: [DIRECT]}]',[],o).yaml).toContain('type: select'));
+ it('rejects cyclic aliases',()=>expect(()=>mergeConfigs('a: &a [*a]',[],o)).toThrow());
+ it('rejects oversized input',()=>expect(()=>mergeConfigs('x'.repeat(2000001),[],o)).toThrow());
+ it('rejects missing provider',()=>expect(mergeConfigs('proxy-groups: [{name: P, type: select, use: [missing]}]',[],o).yaml).toBe(''));
+});
