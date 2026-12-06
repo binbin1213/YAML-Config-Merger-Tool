@@ -1,170 +1,43 @@
-import { Component, signal, inject, AfterViewInit, ViewChild, ElementRef } from '@angular/core';
+import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-
-import { YamlProcessorService } from '../services/yaml-processor.service';
-import { HighlightService } from '../services/highlight.service';
-
-import 'prismjs';
-import 'prismjs/components/prism-yaml';
-
-@Component({
-  selector: 'app-config-merger',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  templateUrl: './config-merger.component.html',
-  styleUrls: []
-})
-export class ConfigMergerComponent implements AfterViewInit {
-  @ViewChild('outputPreview') outputPreview!: ElementRef;
-
-  private yamlProcessor = inject(YamlProcessorService);
-  private highlightService = inject(HighlightService);
-
-
-  // 模板配置
-  templateConfig = signal<string>('');
-  customConfig = signal<string>('');
-
-  // 输出
-  mergedConfig = signal<string>('');
-  highlightedOutput = signal<string>('');
-
-  // 状态
-  isProcessing = signal<boolean>(false);
-  error = signal<string>('');
-  showPreview = signal<boolean>(false);
-
-  // 预设模板
-  presets = [
-    { name: 'Clash 配置模板', content: this.getDefaultTemplate() },
-    { name: '空模板', content: '' }
-  ];
-
-  constructor() {
-    // 设置默认模板
-    this.templateConfig.set(this.getDefaultTemplate());
-  }
-
-  ngAfterViewInit() {
-    this.updateHighlight();
-  }
-
-  onTemplateChange(content: string) {
-    this.templateConfig.set(content);
-    this.invalidateResult();
-  }
-
-  onCustomConfigChange(content: string) {
-    this.customConfig.set(content);
-    this.invalidateResult();
-  }
-
-  async onFileUpload(event: Event) {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    if (!file) return;
-
+import { mergeConfigs, MergeResult, Conflict } from '../core/merge-engine';
+@Component({selector:'app-config-merger',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./config-merger.component.html',styleUrls:['./config-merger.component.css']})
+export class ConfigMergerComponent {
+  template = 'mixed-port: 7890\nmode: rule\nproxies: []\nproxy-groups:\n  - name: PROXY\n    type: select\n    include-all: true\n    proxies: [DIRECT]\nrules:\n  - MATCH,PROXY\n';
+  subscriptions = [''];
+  conflict: Conflict = 'error';
+  compatibility = false;
+  result: MergeResult | null = null;
+  error = '';
+  section = 'workspace';
+  search = '';
+  revision = 0;
+  invalidate(): void { this.revision++; this.result = null; this.error = ''; }
+  add(): void { this.subscriptions.push(''); this.invalidate(); }
+  remove(i: number): void { this.subscriptions.splice(i,1); this.invalidate(); }
+  trackIndex(i: number): number { return i; }
+  async upload(event: Event, index: number): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0]; if (!file) return;
+    input.value = '';
+    this.invalidate(); const revision = this.revision;
     try {
-      const content = await this.readFile(file);
-      this.customConfig.set(content);
-      this.error.set('');
-    } catch (err) {
-      this.error.set('文件读取失败: ' + (err as Error).message);
-    }
+      if (file.size > 2000000) throw new Error('文件超过 2 MB');
+      const text = await file.text();
+      if (revision !== this.revision) return;
+      if (index < 0) this.template = text; else this.subscriptions[index] = text;
+    } catch { if (revision === this.revision) this.error = '无法读取配置文件或文件过大'; }
   }
-
-  private invalidateResult() {
-    this.mergedConfig.set('');
-    this.highlightedOutput.set('');
+  merge(): void {
+    this.invalidate();
+    try { this.result = mergeConfigs(this.template,this.subscriptions.filter(s=>s.trim()),{conflict:this.conflict,compatibility:this.compatibility}); }
+    catch { this.error = '配置解析或结构检查失败，请检查 YAML 格式、字段类型及大小。'; }
   }
-
-  async mergeConfigs() {
-    this.invalidateResult();
-    if (!this.templateConfig() || !this.customConfig()) {
-      this.error.set('请提供模板配置和自定义配置');
-      return;
-    }
-
-    this.isProcessing.set(true);
-    this.error.set('');
-
-    try {
-      const mergedYaml = this.yamlProcessor.mergeConfigs(
-        this.templateConfig(),
-        this.customConfig()
-      );
-
-      this.mergedConfig.set(mergedYaml);
-      this.showPreview.set(true);
-
-      // 延迟高亮以确保 DOM 已更新
-      setTimeout(() => this.updateHighlight(), 0);
-    } catch (err) {
-      this.error.set('合并失败: ' + (err as Error).message);
-    } finally {
-      this.isProcessing.set(false);
-    }
-  }
-
-  downloadResult() {
-    const content = this.mergedConfig();
-    if (!content) return;
-
-    const blob = new Blob([content], { type: 'text/yaml' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'merged-config.yaml';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  }
-
-  private async readFile(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (e) => resolve(e.target?.result as string);
-      reader.onerror = (e) => reject(e.target?.error);
-      reader.readAsText(file);
-    });
-  }
-
-  private updateHighlight() {
-    if (this.outputPreview && this.mergedConfig()) {
-      const highlighted = this.highlightService.highlight(this.mergedConfig(), 'yaml');
-      this.highlightedOutput.set(highlighted);
-    }
-  }
-
-  private getDefaultTemplate(): string {
-    return `# YAML 配置模板
-# 示例 Clash/Mihomo 配置
-
-port: 7890
-socks-port: 7891
-mixed-port: 7892
-
-dns:
-  enable: true
-  listen: 0.0.0.0:1053
-  enhanced-mode: fake-ip
-  nameserver:
-    - 8.8.8.8
-    - 8.8.4.4
-
-proxies: []
-
-proxy-groups:
-  - name: "PROXY"
-    type: select
-    include-all: true
-    proxies:
-      - DIRECT
-
-rules:
-  - GEOIP,CN,DIRECT
-  - MATCH,PROXY
-`;
+  get visibleNames(): string[] { return (this.result?.names ?? []).filter(n=>n.toLowerCase().includes(this.search.toLowerCase())); }
+  download(): void {
+    if (!this.result?.yaml) return;
+    const url = URL.createObjectURL(new Blob([this.result.yaml],{type:'text/yaml'}));
+    const a = document.createElement('a'); a.href=url; a.download='mihomo-config.yaml'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
 }

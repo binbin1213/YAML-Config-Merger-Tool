@@ -1,82 +1,21 @@
-<div class="h-full flex flex-col gap-4">
-  <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-    <div class="flex flex-col gap-2">
-      <h2 class="text-sm font-semibold text-slate-100">模板配置</h2>
-      <textarea
-        #templateArea
-        class="w-full h-64 bg-slate-950 border border-slate-800 rounded px-3 py-2 text-xs font-mono text-slate-100 resize-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-        [value]="templateConfig()"
-        (input)="onTemplateChange(templateArea.value)"
-      ></textarea>
-    </div>
-
-    <div class="flex flex-col gap-2">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-semibold text-slate-100">自定义订阅配置</h2>
-        <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-          <span class="px-2 py-1 rounded bg-slate-900 border border-slate-700">导入文件</span>
-          <input
-            type="file"
-            class="hidden"
-            (change)="onFileUpload($event)"
-            accept=".yaml,.yml,.txt"
-          />
-        </label>
-      </div>
-      <textarea
-        #customArea
-        class="w-full h-64 bg-slate-950 border border-slate-800 rounded px-3 py-2 text-xs font-mono text-slate-100 resize-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-        [value]="customConfig()"
-        (input)="onCustomConfigChange(customArea.value)"
-      ></textarea>
-    </div>
-  </section>
-
-  <section class="flex items-center justify-between gap-4">
-    <div class="flex items-center gap-3">
-      <button
-        class="px-4 py-2 rounded bg-indigo-500 text-xs font-medium text-white hover:bg-indigo-400 disabled:bg-slate-700 disabled:text-slate-400 transition-colors"
-        (click)="mergeConfigs()"
-        [disabled]="isProcessing()"
-      >
-        {{ isProcessing() ? '正在合并...' : '合并配置' }}
-      </button>
-      <button
-        class="px-3 py-2 rounded border border-slate-700 text-xs text-slate-200 hover:bg-slate-800 transition-colors"
-        (click)="downloadResult()"
-        [disabled]="!mergedConfig()"
-      >
-        下载 YAML
-      </button>
-    </div>
-
-    <div class="text-xs text-slate-400" *ngIf="mergedConfig()">
-      已生成合并后的配置，可直接导入 Clash/Mihomo 客户端
-    </div>
-  </section>
-
-  <section class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-4">
-    <div class="flex flex-col min-h-0">
-      <h2 class="text-sm font-semibold text-slate-100 mb-2">合并结果（YAML）</h2>
-      <textarea
-        class="w-full h-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-xs font-mono text-slate-100 resize-none outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-        [value]="mergedConfig()"
-        readonly
-      ></textarea>
-    </div>
-
-    <div class="flex flex-col min-h-0">
-      <h2 class="text-sm font-semibold text-slate-100 mb-2">高亮预览</h2>
-      <div
-        #outputPreview
-        class="w-full h-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-xs font-mono text-slate-100 overflow-auto"
-        [innerHTML]="highlightedOutput()"
-      ></div>
-    </div>
-  </section>
-
-  <section *ngIf="error()" class="mt-2 text-xs text-red-400">
-    {{ error() }}
-  </section>
+<div class="studio">
+  <aside><div class="brand"><b class="logo">M</b><div>Mihomo<br><small>CONFIG STUDIO</small></div></div>
+    <p class="eyebrow">工作空间</p>
+    <button [class.active]="section==='workspace'" (click)="section='workspace'">▦ 配置工作台</button>
+    <button [class.active]="section==='nodes'" (click)="section='nodes'">◉ 节点浏览</button>
+    <button [class.active]="section==='validation'" (click)="section='validation'">✓ 配置校验</button>
+    <div class="aside-footer">本地处理 · V2.0 DEV<br><a href="https://github.com/binbin1213/YAML-Config-Merger-Tool" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div>
+  </aside>
+  <main><header><span>工作空间 / {{section==='workspace'?'配置工作台':section==='nodes'?'节点浏览':'配置校验'}}</span><span class="local">● 浏览器本地处理</span></header>
+  <h1>Mihomo 配置管理</h1><p class="muted">保留你的分流规则，自由组合订阅节点。</p>
+  <div class="stats"><article><small>代理节点</small><strong>{{result?.stats?.nodes ?? '—'}}</strong></article><article><small>代理集合</small><strong>{{result?.stats?.providers ?? '—'}}</strong></article><article><small>策略组</small><strong>{{result?.stats?.groups ?? '—'}}</strong></article><article><small>分流规则</small><strong>{{result?.stats?.rules ?? '—'}}</strong></article></div>
+  <ng-container *ngIf="section==='workspace'">
+    <div class="editors"><article><div class="panel-title"><b>基础配置模板</b><label class="upload">导入文件<input type="file" accept=".yaml,.yml" (change)="upload($event,-1)"></label></div><textarea aria-label="基础配置模板" [(ngModel)]="template" (ngModelChange)="invalidate()" spellcheck="false"></textarea></article>
+    <article><div class="panel-title"><b>订阅配置</b><button (click)="add()">＋ 添加订阅</button></div><div *ngFor="let sub of subscriptions; index as i; trackBy: trackIndex" class="subscription"><div class="panel-title"><small>订阅 {{i+1}}</small><label class="upload">导入<input type="file" accept=".yaml,.yml" (change)="upload($event,i)"></label><button *ngIf="subscriptions.length>1" (click)="remove(i)">移除</button></div><textarea [attr.aria-label]="'订阅 '+(i+1)" [(ngModel)]="subscriptions[i]" (ngModelChange)="invalidate()" placeholder="粘贴 YAML 节点配置" spellcheck="false"></textarea></div></article></div>
+    <div class="toolbar"><label>重名策略 <select [(ngModel)]="conflict" (ngModelChange)="invalidate()"><option value="error">拒绝冲突</option><option value="template">保留先导入</option><option value="subscription">后导入覆盖</option></select></label><label><input type="checkbox" [(ngModel)]="compatibility" (ngModelChange)="invalidate()"> 部分兼容转换</label><button class="primary" (click)="merge()">合并配置</button></div>
+    <article><div class="panel-title"><b>生成结果</b><button [disabled]="!result?.yaml" (click)="download()">下载 YAML ↓</button></div><pre>{{result?.yaml || '等待生成有效配置…'}}</pre></article>
+  </ng-container>
+  <article *ngIf="section==='nodes'"><div class="panel-title"><b>静态节点</b><input aria-label="搜索节点" placeholder="搜索节点" [(ngModel)]="search"></div><p *ngIf="!result">请先在工作台合并配置。</p><div class="node" *ngFor="let name of visibleNames">{{name}}</div></article>
+  <article *ngIf="section!=='nodes'" class="report"><b>配置校验报告</b><p *ngIf="error" class="error" role="alert">{{error}}</p><p *ngIf="!result && !error" class="muted">合并后显示检查结果</p><p *ngFor="let d of result?.diagnostics" [class.error]="d.level==='error'" [class.warning]="d.level==='warning'">{{d.level==='error'?'✕':'⚠'}} {{d.message}}</p></article>
+  </main>
 </div>
-
