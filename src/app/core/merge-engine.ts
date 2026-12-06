@@ -1,4 +1,4 @@
-import { load, dump, JSON_SCHEMA } from 'js-yaml';
+import { load, dump, DEFAULT_SCHEMA } from 'js-yaml';
 type Mapping = Record<string, unknown>;
 export type Conflict = 'error' | 'template' | 'subscription';
 export interface MergeOptions { conflict: Conflict; compatibility: boolean }
