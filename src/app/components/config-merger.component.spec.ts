@@ -1,0 +1,17 @@
+import { TestBed } from '@angular/core/testing';
+import { ConfigMergerComponent } from './config-merger.component';
+describe('Studio workspace',()=>{
+  beforeEach(async()=>{await TestBed.configureTestingModule({imports:[ConfigMergerComponent]}).compileComponents();});
+  it('renders workspace and merges a subscription',()=>{
+    const fixture=TestBed.createComponent(ConfigMergerComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('配置工作台');
+    const c=fixture.componentInstance;
+    c.subscriptions=['proxies: [{name: HK, type: ss}]'];
+    c.merge();fixture.detectChanges();
+    expect(c.result?.stats.nodes).toBe(1);
+    expect(c.result?.yaml).toContain('HK');
+    c.invalidate();fixture.detectChanges();
+    expect(c.result).toBeNull();
+  });
+});

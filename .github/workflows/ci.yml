@@ -19,6 +19,16 @@ jobs:
       - run: npx tsc --noEmit -p tsconfig.app.json
       - run: npm run build:prod
       - run: npm test -- --watch=false --browsers=ChromeHeadless
+      - name: Browser smoke test of production bundle
+        run: |
+          python3 -m http.server 8080 --directory dist/yaml-config-merger-tool/browser > /tmp/studio-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://localhost:8080/ >/dev/null && break; sleep 1; done
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage --virtual-time-budget=10000 --dump-dom http://localhost:8080/ > /tmp/studio-dom.html
+          grep -q '<app-config-merger' /tmp/studio-dom.html
+          grep -q '配置工作台' /tmp/studio-dom.html
+          grep -q '合并配置' /tmp/studio-dom.html
       - uses: actions/upload-artifact@v4
         with:
           name: studio-preview
