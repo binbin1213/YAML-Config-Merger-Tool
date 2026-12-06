@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, feat/config-studio-v2]
+    paths-ignore: ['.github/workflows/security-repair.yml']
 concurrency:
   group: studio-ci-${{ github.ref }}
   cancel-in-progress: true
