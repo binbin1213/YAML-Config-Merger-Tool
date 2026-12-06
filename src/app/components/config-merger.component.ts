@@ -52,11 +52,12 @@ export class ConfigMergerComponent {
       }else root['proxies']=nodes.filter(n=>!this.selected.has(n['name'] as string));
       const next=mergeConfigs(dump(root),[],{conflict:'error',compatibility:false});
       if(!next.yaml)throw new Error(next.diagnostics.filter(d=>d.level==='error').map(d=>d.message).join('；'));
-      this.undoResult=this.result;this.result=next;this.refreshNodes();this.nodeNotice='已修改生成结果，原始输入未变更';
+      this.undoResult=this.result;this.result=next;this.findings=[];this.healthMessage='';this.refreshNodes();this.nodeNotice='已修改生成结果，原始输入未变更';
     }catch(e){this.nodeNotice=e instanceof Error?e.message:'批量操作失败';}
   }
-  undoBatch():void{if(this.undoResult){this.result=this.undoResult;this.undoResult=null;this.refreshNodes();this.nodeNotice='已撤销上次操作';}}
+  undoBatch():void{if(this.undoResult){this.result=this.undoResult;this.undoResult=null;this.findings=[];this.healthMessage='';this.refreshNodes();this.nodeNotice='已撤销上次操作';}}
 
+  confirmLocalSave=false;
   templateName = '';
   savedTemplates: {name:string; yaml:string}[] = [];
   notice = '';
@@ -77,7 +78,8 @@ export class ConfigMergerComponent {
     this.snapshots.push({name:this.snapshotName.trim(),template:this.template,subscriptions:[...this.subscriptions],conflict:this.conflict,compatibility:this.compatibility});this.snapshotNotice='已保存会话快照';
   }
   restoreSnapshot(i:number):void{const s=this.snapshots[i];if(!s)return;this.template=s.template;this.subscriptions=[...s.subscriptions];this.conflict=s.conflict;this.compatibility=s.compatibility;this.invalidate();this.section='workspace';}
-  get lineDiff(){return this.result?.yaml?lineDiff(this.template,this.result.yaml):[];}
+  private diffCache: {a:string;b:string;rows:ReturnType<typeof lineDiff>}|null=null;
+  get lineDiff(){const a=this.template,b=this.result?.yaml||'';if(!b)return [];if(this.diffCache?.a!==a||this.diffCache?.b!==b)this.diffCache={a,b,rows:lineDiff(a,b)};return this.diffCache.rows;}
 
   regex='';
   regexMessage='';
@@ -113,6 +115,8 @@ export class ConfigMergerComponent {
     } catch { this.notice = '本地模板读取失败'; }
   }
   saveTemplate(): void {
+    if(!this.confirmLocalSave){this.notice='请先确认本地明文保存风险';return;}
+    this.confirmLocalSave=false;
     const name=this.templateName.trim();
     if (!name || this.template.length>2000000) { this.notice='请输入模板名称，且模板不能超过 200 万字符'; return; }
     const next=[...this.savedTemplates.filter(t=>t.name!==name),{name,yaml:this.template}];
@@ -172,7 +176,8 @@ export class ConfigMergerComponent {
       }).filter(r=>r.kind!=='未变更');
     }catch{return [];}
   }
-  invalidate(): void { this.revision++; this.result = null; this.error = ''; this.undoResult=null; this.nodeNotice=''; this.refreshNodes(); }
+  removeGroup(i:number):void{this.groups.splice(i,1);this.groupIndex=Math.max(0,Math.min(this.groupIndex,this.groups.length-1));this.candidatePage=0;}
+  invalidate(): void { this.diffCache=null;this.findings=[];this.healthMessage=''; this.revision++; this.result = null; this.error = ''; this.undoResult=null; this.nodeNotice=''; this.refreshNodes(); }
   add(): void { this.subscriptions.push(''); this.invalidate(); }
   remove(i: number): void { this.subscriptions.splice(i,1); this.invalidate(); }
   trackIndex(i: number): number { return i; }
