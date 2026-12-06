@@ -1,0 +1,51 @@
+name: Angular security migration
+on:
+  push:
+    branches: [feat/config-studio-v2]
+    paths: ['.github/workflows/angular-migration.yml']
+permissions:
+  contents: read
+jobs:
+  migrate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Run official sequential migrations
+        env:
+          NG_CLI_ANALYTICS: 'false'
+        run: |
+          git config user.name "Studio migration"
+          git config user.email "studio-migration@users.noreply.github.com"
+          for major in 18 19 20 21; do
+            npx ng update @angular/core@$major @angular/cli@$major --allow-dirty
+            npm run build:prod
+            git add -A
+            git commit -m "Migrate Angular to $major"
+          done
+          npm install js-yaml@^4.3.2
+          npm audit fix --ignore-scripts || true
+          npm ci
+          npm run build:prod
+          npm test -- --watch=false --browsers=ChromeHeadless
+      - name: Save migration output
+        if: always()
+        run: |
+          git diff HEAD~0 > /tmp/migration-working.patch
+          git diff ${{ github.sha }} > /tmp/migration.patch
+          git status --short
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: angular-migration
+          path: |
+            /tmp/migration.patch
+            /tmp/migration-working.patch
+            package.json
+            package-lock.json
+            angular.json
+            tsconfig*.json
+            src/
