@@ -1,3 +1,4 @@
+import { healthCheck } from '../core/health-check';
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -60,6 +61,33 @@ export class ConfigMergerComponent {
   notice = '';
   groups: {name:string; type:string; proxies:string; use:string; includeAll:boolean; original:Record<string,unknown>}[] = [];
   groupError = '';
+  groupIndex=0;
+  regex='';
+  regexMessage='';
+  regexMatches:string[]=[];
+  findings:string[]=[];
+  healthMessage='';
+  private regexWorker:Worker|null=null;
+  get candidates():string[]{return [...new Set(['DIRECT','REJECT',...this.groups.map(g=>g.name),...this.nodeRows.map(n=>n.name)])].filter(Boolean);}
+  appendCandidate(name:string):void{const g=this.groups[this.groupIndex];if(g&&name!==g.name)g.proxies=[...new Set([...g.proxies.split('\n').filter(Boolean),name])].join('\n');}
+  smartValue(key:string):string{return String(this.groups[this.groupIndex]?.original[key]??'');}
+  setSmart(key:string,value:string):void{const g=this.groups[this.groupIndex];if(!g)return;if(!value)delete g.original[key];else g.original[key]=key==='policy-priority'?value:value==='true';}
+  runHealth():void{try{this.findings=healthCheck(this.result?.yaml||this.template);this.healthMessage=this.findings.length?'检查完成':'未发现已覆盖的风险项';}catch{this.findings=[];this.healthMessage='配置解析失败';}}
+  previewRegex():void{
+    if(this.regexWorker)return;
+    this.regexMatches=[];this.regexMessage='';
+    if(!this.regex||this.regex.length>256){this.regexMessage='请输入 1–256 字符的表达式';return;}
+    const names=this.candidates.slice(0,2000).filter(n=>n.length<=512);
+    const url=URL.createObjectURL(new Blob(["onmessage=e=>{try{const r=new RegExp(e.data.pattern);postMessage({matches:e.data.names.filter(n=>r.test(n))})}catch{postMessage({error:true})}}"],{type:'text/javascript'}));
+    let worker:Worker;
+    try{worker=new Worker(url);this.regexWorker=worker;}catch{URL.revokeObjectURL(url);this.regexMessage='浏览器不允许 Worker';return;}
+    const finish=()=>{clearTimeout(timer);worker.terminate();this.regexWorker=null;URL.revokeObjectURL(url);};
+    const timer=setTimeout(()=>{finish();this.regexMessage='表达式执行超时，已终止';},300);
+    worker.onmessage=e=>{finish();this.regexMatches=e.data.matches??[];this.regexMessage=e.data.error?'表达式无效':'匹配 '+this.regexMatches.length+' 项（JavaScript 语法）';};
+    worker.onerror=()=>{finish();this.regexMessage='预览执行失败';};
+    worker.postMessage({pattern:this.regex,names});
+  }
+
   constructor() {
     try{if(localStorage.getItem('studio.theme')==='light')this.theme='light';}catch{}
     try {
@@ -81,7 +109,7 @@ export class ConfigMergerComponent {
   deleteTemplate(name:string):void { this.persist(this.savedTemplates.filter(t=>t.name!==name)); }
   useTemplate(yaml:string):void { this.template=yaml;this.invalidate();this.section='workspace'; }
   openGroups():void {
-    this.section='groups';this.groupError='';this.groups=[];
+    this.section='groups';this.groupError='';this.groups=[];this.groupIndex=0;
     try {
       const root=parse(this.template);
       if(!root || typeof root!=='object' || Array.isArray(root)) throw new Error();
