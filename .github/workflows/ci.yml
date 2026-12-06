@@ -29,6 +29,13 @@ jobs:
           grep -q '<app-config-merger' /tmp/studio-dom.html
           grep -q '配置工作台' /tmp/studio-dom.html
           grep -q '合并配置' /tmp/studio-dom.html
+      - name: Mihomo kernel fixture validation
+        run: |
+          curl -fL --retry 3 https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-amd64-v1-v1.19.34.gz -o /tmp/mihomo.gz
+          gzip -dc /tmp/mihomo.gz > /tmp/mihomo
+          chmod +x /tmp/mihomo
+          mkdir -p /tmp/mihomo-test
+          /tmp/mihomo -t -d /tmp/mihomo-test -f "$PWD/tests/fixtures/basic.yaml"
       - uses: actions/upload-artifact@v4
         with:
           name: studio-preview

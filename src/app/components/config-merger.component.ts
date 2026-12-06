@@ -1,4 +1,5 @@
 import { healthCheck } from '../core/health-check';
+import { lineDiff } from '../core/line-diff';
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -62,6 +63,22 @@ export class ConfigMergerComponent {
   groups: {name:string; type:string; proxies:string; use:string; includeAll:boolean; original:Record<string,unknown>}[] = [];
   groupError = '';
   groupIndex=0;
+  candidateSearch='';
+  candidatePage=0;
+  snapshots:{name:string;template:string;subscriptions:string[];conflict:Conflict;compatibility:boolean}[]=[];
+  snapshotName='';
+  snapshotNotice='';
+  get candidateFiltered(){return this.candidates.filter(n=>n.toLowerCase().includes(this.candidateSearch.toLowerCase()));}
+  get candidateSlice(){return this.candidateFiltered.slice(this.candidatePage*30,this.candidatePage*30+30);}
+  get graphNodes(){return this.groups.slice(0,40).map((g,i)=>({name:g.name,index:i,x:10+(i%3)*210,y:10+Math.floor(i/3)*70}));}
+  get graphEdges(){const nodes=this.graphNodes;return nodes.flatMap(n=>this.groups[n.index].proxies.split('\n').map(s=>nodes.find(t=>t.name===s.trim())).filter(t=>t!==undefined).map(t=>({x1:n.x+95,y1:n.y+25,x2:t!.x+95,y2:t!.y+25})));}
+  saveSnapshot():void{
+    if(!this.snapshotName.trim()||this.snapshots.length>=10||this.template.length+this.subscriptions.reduce((n,s)=>n+s.length,0)>5000000){this.snapshotNotice='请输入名称，最多 10 份，每份最多 500 万字符';return;}
+    this.snapshots.push({name:this.snapshotName.trim(),template:this.template,subscriptions:[...this.subscriptions],conflict:this.conflict,compatibility:this.compatibility});this.snapshotNotice='已保存会话快照';
+  }
+  restoreSnapshot(i:number):void{const s=this.snapshots[i];if(!s)return;this.template=s.template;this.subscriptions=[...s.subscriptions];this.conflict=s.conflict;this.compatibility=s.compatibility;this.invalidate();this.section='workspace';}
+  get lineDiff(){return this.result?.yaml?lineDiff(this.template,this.result.yaml):[];}
+
   regex='';
   regexMessage='';
   regexMatches:string[]=[];

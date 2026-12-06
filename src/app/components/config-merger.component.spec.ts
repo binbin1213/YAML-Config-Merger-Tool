@@ -8,6 +8,7 @@ describe('Studio workspace',()=>{
     c.selected.add('HK');c.prefix='A-';c.batch('prefix');
     expect(c.result?.names).toEqual(['A-HK']);c.undoBatch();expect(c.result?.names).toEqual(['HK']);
   });
+  it('restores a session snapshot',()=>{const c=TestBed.createComponent(ConfigMergerComponent).componentInstance;c.snapshotName='first';c.saveSnapshot();const old=c.template;c.template='changed';c.restoreSnapshot(0);expect(c.template).toBe(old);});
   it('renders workspace and merges a subscription',()=>{
     const fixture=TestBed.createComponent(ConfigMergerComponent);
     fixture.detectChanges();

@@ -1,0 +1,8 @@
+mixed-port: 7890
+mode: rule
+proxy-groups:
+  - name: PROXY
+    type: select
+    proxies: [DIRECT]
+rules:
+  - MATCH,PROXY
