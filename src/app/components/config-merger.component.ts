@@ -15,12 +15,53 @@ export class ConfigMergerComponent {
   section = 'workspace';
   search = '';
   revision = 0;
+  theme = 'dark';
+  protocol = '';
+  selected = new Set<string>();
+  prefix = '';
+  nodeNotice = '';
+  undoResult: MergeResult | null = null;
+  nodeRows: {name:string;type:string}[] = [];
+  builtins = [
+    {name:'基础分流',description:'手动选择与国内直连',yaml:this.template},
+    {name:'自动测速',description:'原生 url-test 自动选择',yaml:'mixed-port: 7890\nmode: rule\nproxy-groups:\n  - name: AUTO\n    type: url-test\n    include-all: true\n    url: https://www.gstatic.com/generate_204\n    interval: 300\nrules: [MATCH,AUTO]\n'.replace('rules: [MATCH,AUTO]','rules: ["MATCH,AUTO"]')},
+    {name:'Smart 智能选择',description:'需要支持 smart 的 Mihomo 内核',yaml:'mixed-port: 7890\nmode: rule\nproxy-groups:\n  - name: SMART\n    type: smart\n    include-all: true\n    url: https://www.gstatic.com/generate_204\n    interval: 300\nrules: ["MATCH,SMART"]\n'}
+  ];
+  setTheme(value:string):void {this.theme=value;try{localStorage.setItem('studio.theme',value);}catch{}}
+  get protocols():string[]{return [...new Set(this.nodeRows.map(n=>n.type))].sort();}
+  get filteredNodes(){return this.nodeRows.filter(n=>(!this.protocol||n.type===this.protocol)&&n.name.toLowerCase().includes(this.search.toLowerCase()));}
+  toggleNode(name:string,checked:boolean):void{if(checked)this.selected.add(name);else this.selected.delete(name);}
+  selectVisible():void{for(const n of this.filteredNodes)this.selected.add(n.name);}
+  refreshNodes():void{
+    this.selected.clear();this.nodeRows=[];this.protocol='';
+    if(this.result?.yaml){const p=parse(this.result.yaml)['proxies'];if(Array.isArray(p))this.nodeRows=p.map(n=>({name:n.name,type:n.type}));}
+  }
+  batch(action:'delete'|'prefix'):void{
+    if(!this.result?.yaml||!this.selected.size)return;
+    try{
+      const root=parse(this.result.yaml);
+      const nodes=root['proxies'] as Record<string,unknown>[];
+      const names=new Map<string,string>();
+      if(action==='prefix'){
+        if(!this.prefix.trim())throw new Error('请输入前缀');
+        for(const n of this.selected)names.set(n,this.prefix+n);
+        for(const n of nodes)if(names.has(n['name'] as string))n['name']=names.get(n['name'] as string);
+        rewriteGroupReferences(root,names);
+      }else root['proxies']=nodes.filter(n=>!this.selected.has(n['name'] as string));
+      const next=mergeConfigs(dump(root),[],{conflict:'error',compatibility:false});
+      if(!next.yaml)throw new Error(next.diagnostics.filter(d=>d.level==='error').map(d=>d.message).join('；'));
+      this.undoResult=this.result;this.result=next;this.refreshNodes();this.nodeNotice='已修改生成结果，原始输入未变更';
+    }catch(e){this.nodeNotice=e instanceof Error?e.message:'批量操作失败';}
+  }
+  undoBatch():void{if(this.undoResult){this.result=this.undoResult;this.undoResult=null;this.refreshNodes();this.nodeNotice='已撤销上次操作';}}
+
   templateName = '';
   savedTemplates: {name:string; yaml:string}[] = [];
   notice = '';
   groups: {name:string; type:string; proxies:string; use:string; includeAll:boolean; original:Record<string,unknown>}[] = [];
   groupError = '';
   constructor() {
+    try{if(localStorage.getItem('studio.theme')==='light')this.theme='light';}catch{}
     try {
       const data: unknown = JSON.parse(localStorage.getItem('studio.templates.v2') || '[]');
       if (Array.isArray(data)) this.savedTemplates = data.filter(x=>x && typeof x.name==='string' && typeof x.yaml==='string').slice(0,30);
@@ -86,7 +127,7 @@ export class ConfigMergerComponent {
       }).filter(r=>r.kind!=='未变更');
     }catch{return [];}
   }
-  invalidate(): void { this.revision++; this.result = null; this.error = ''; }
+  invalidate(): void { this.revision++; this.result = null; this.error = ''; this.undoResult=null; this.nodeNotice=''; this.refreshNodes(); }
   add(): void { this.subscriptions.push(''); this.invalidate(); }
   remove(i: number): void { this.subscriptions.splice(i,1); this.invalidate(); }
   trackIndex(i: number): number { return i; }
@@ -104,7 +145,7 @@ export class ConfigMergerComponent {
   }
   merge(): void {
     this.invalidate();
-    try { this.result = mergeConfigs(this.template,this.subscriptions.filter(s=>s.trim()),{conflict:this.conflict,compatibility:this.compatibility}); }
+    try { this.result = mergeConfigs(this.template,this.subscriptions.filter(s=>s.trim()),{conflict:this.conflict,compatibility:this.compatibility}); this.refreshNodes(); }
     catch { this.error = '配置解析或结构检查失败，请检查 YAML 格式、字段类型及大小。'; }
   }
   get visibleNames(): string[] { return (this.result?.names ?? []).filter(n=>n.toLowerCase().includes(this.search.toLowerCase())); }
