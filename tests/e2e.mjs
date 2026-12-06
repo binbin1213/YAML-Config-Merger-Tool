@@ -1,5 +1,4 @@
 import { chromium } from 'playwright';
-import { writeFile } from 'node:fs/promises';
 const browser=await chromium.launch({headless:true});
 try {
  const page=await browser.newPage({viewport:{width:1280,height:800},acceptDownloads:true});
@@ -18,7 +17,8 @@ try {
  await page.locator('.node').filter({hasText:'RC-TEST-SS'}).waitFor();
  await page.getByRole('button',{name:'撤销',exact:true}).click();
  await page.getByRole('textbox',{name:'搜索节点'}).fill('TEST-SS');
- await page.locator('.node').filter({hasText:'TEST-SS'}).waitFor();
+ await page.locator('.node').filter({has:page.getByText('TEST-SS',{exact:true})}).waitFor();
+ if(await page.locator('.node').filter({hasText:'RC-TEST-SS'}).count())throw Error('undo failed');
  await page.getByRole('button',{name:'☀ 浅色'}).click();
  await page.locator('.studio.light').waitFor();
  await page.setViewportSize({width:390,height:844});

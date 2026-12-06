@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,7 +32,16 @@ jobs:
       - name: Dependency audit (report only)
         run: |
           npm audit --json > /tmp/studio-audit.json || true
+          npm audit --omit=dev --json > /tmp/studio-audit-production.json || true
+          node -e "for(const f of ['/tmp/studio-audit.json','/tmp/studio-audit-production.json']){const a=require(f);if(!a.metadata||!a.vulnerabilities)process.exit(1);console.log(f,JSON.stringify(a.vulnerabilities,null,2));}"
           node -e "const a=require('/tmp/studio-audit.json'); if(!a.metadata) process.exit(1); console.log(a.metadata.vulnerabilities)"
+      - name: Upload full audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit
+          path: /tmp/studio-audit*.json
+          if-no-files-found: error
       - name: Production browser interactions
         run: |
           npm install --prefix /tmp/studio-e2e --no-save playwright@1.51.1
@@ -51,6 +60,9 @@ jobs:
           mkdir -p /tmp/mihomo-test
           /tmp/mihomo -t -d /tmp/mihomo-test -f "$PWD/tests/fixtures/basic.yaml"
           /tmp/mihomo -t -d /tmp/mihomo-test -f /tmp/studio-generated.yaml
+      - name: Security release gate
+        run: |
+          node -e "const a=require('/tmp/studio-audit.json');const p=require('/tmp/studio-audit-production.json');if(!a.metadata||!p.metadata)process.exit(1);if(a.metadata.vulnerabilities.high||a.metadata.vulnerabilities.critical||p.metadata.vulnerabilities.total)process.exit(1);"
       - uses: actions/upload-artifact@v4
         with:
           name: studio-preview
