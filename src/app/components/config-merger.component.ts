@@ -1,3 +1,4 @@
+import { StudioYamlEditor } from './studio-yaml-editor.component';
 import { healthCheck } from '../core/health-check';
 import { lineDiff } from '../core/line-diff';
 import { Component } from '@angular/core';
@@ -7,7 +8,7 @@ import { rewriteGroupReferences } from '../core/group-references';
 import { load, dump } from 'js-yaml';
 import { mergeConfigs, MergeResult, Conflict, parse } from '../core/merge-engine';
 @Component({
-    selector: 'app-config-merger', imports: [FormsModule], templateUrl: './config-merger.component.html', styleUrls: ['./config-merger.component.css']
+    selector: 'app-config-merger', imports: [FormsModule, StudioYamlEditor], templateUrl: './config-merger.component.html', styleUrls: ['./config-merger.component.css']
 })
 export class ConfigMergerComponent {
   template = 'mixed-port: 7890\nmode: rule\nproxies: []\nproxy-groups:\n  - name: PROXY\n    type: select\n    include-all: true\n    proxies: [DIRECT]\nrules:\n  - MATCH,PROXY\n';

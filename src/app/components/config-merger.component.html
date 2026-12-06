@@ -17,8 +17,8 @@
 }
 <h2>合并设置</h2><label>重名策略<select [(ngModel)]="conflict" (ngModelChange)="invalidate()"><option value="error">拒绝冲突</option><option value="template">保留先导入</option><option value="subscription">后导入覆盖</option></select></label><label><input type="checkbox" [(ngModel)]="compatibility" (ngModelChange)="invalidate()"> 部分兼容转换</label></section>
 <section class="editor-pane"><div class="tabbar"><b>{{activeFile===-1?'config.yaml':'subscription-'+(activeFile+1)+'.yaml'}}</b>@if(activeFile>=0){<label class="upload">导入<input type="file" accept=".yaml,.yml" (change)="upload($event,activeFile)"></label>}</div>
-@if(activeFile===-1 || activeFile>=subscriptions.length){<textarea aria-label="基础配置模板" [(ngModel)]="template" (ngModelChange)="invalidate()" spellcheck="false"></textarea>}@else{<textarea [attr.aria-label]="'订阅 '+(activeFile+1)" [(ngModel)]="subscriptions[activeFile]" (ngModelChange)="invalidate()" placeholder="粘贴 YAML 节点配置" spellcheck="false"></textarea>}</section>
-<section class="editor-pane"><div class="tabbar"><b>merged.yaml</b><small>只读</small></div><pre>{{result?.yaml || '等待生成有效配置…'}}</pre></section>
+@if(activeFile===-1 || activeFile>=subscriptions.length){<studio-yaml-editor label="基础配置模板" [value]="template" (valueChange)="template=$event;invalidate()"/>}@else{<studio-yaml-editor [label]="'订阅 '+(activeFile+1)" [value]="subscriptions[activeFile]" (valueChange)="subscriptions[activeFile]=$event;invalidate()"/>}</section>
+<section class="editor-pane"><div class="tabbar"><b>merged.yaml</b><small>只读</small></div><studio-yaml-editor label="生成结果" [readonly]="true" [value]="result?.yaml || ''"/></section>
 </div>
 <div class="statusbar"><span class="local">● 本地处理</span><span>节点 {{result?.stats?.nodes ?? '—'}}</span><span>集合 {{result?.stats?.providers ?? '—'}}</span><span>策略组 {{result?.stats?.groups ?? '—'}}</span><span>规则 {{result?.stats?.rules ?? '—'}}</span><span>YAML · UTF-8</span></div>
 }
