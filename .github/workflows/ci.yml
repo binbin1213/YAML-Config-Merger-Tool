@@ -17,6 +17,13 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Restore Angular compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .angular/cache
+          key: angular-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package-lock.json', 'angular.json', 'tsconfig*.json') }}-${{ github.sha }}
+          restore-keys: |
+            angular-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package-lock.json', 'angular.json', 'tsconfig*.json') }}-
       - run: npm ci
       - run: npx tsc --noEmit -p tsconfig.app.json
       - run: npm run build:prod
@@ -44,6 +51,11 @@ jobs:
           name: dependency-audit
           path: /tmp/studio-audit*.json
           if-no-files-found: error
+      - name: Restore Playwright browser cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-ubuntu24-${{ runner.arch }}-1.51.1
       - name: Production browser interactions
         run: |
           npm install --prefix /tmp/studio-e2e --no-save playwright@1.51.1
@@ -54,10 +66,21 @@ jobs:
           trap 'kill "$server" || true' EXIT
           for i in $(seq 1 20); do curl -fsS http://localhost:8080/ >/dev/null && break; sleep 1; done
           node /tmp/studio-e2e/e2e.mjs
+      - name: Restore Mihomo release archive
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/studio-mihomo/v1.19.34
+          key: mihomo-linux-amd64-v1-1.19.34
       - name: Mihomo kernel fixture validation
         run: |
-          curl -fL --retry 3 https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-amd64-v1-v1.19.34.gz -o /tmp/mihomo.gz
-          gzip -dc /tmp/mihomo.gz > /tmp/mihomo
+          mkdir -p ~/.cache/studio-mihomo/v1.19.34
+          archive="$HOME/.cache/studio-mihomo/v1.19.34/mihomo.gz"
+          if ! gzip -t "$archive" 2>/dev/null; then
+            curl -fL --retry 3 https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-amd64-v1-v1.19.34.gz -o "$archive.tmp"
+            gzip -t "$archive.tmp"
+            mv "$archive.tmp" "$archive"
+          fi
+          gzip -dc "$archive" > /tmp/mihomo
           chmod +x /tmp/mihomo
           mkdir -p /tmp/mihomo-test
           /tmp/mihomo -t -d /tmp/mihomo-test -f "$PWD/tests/fixtures/basic.yaml"

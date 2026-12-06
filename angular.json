@@ -96,7 +96,12 @@
     }
   },
   "cli": {
-    "analytics": "cf3d89d0-c596-4a49-a96b-602aec355bce"
+    "analytics": "cf3d89d0-c596-4a49-a96b-602aec355bce",
+    "cache": {
+      "enabled": true,
+      "environment": "all",
+      "path": ".angular/cache"
+    }
   },
   "schematics": {
     "@schematics/angular:component": {
