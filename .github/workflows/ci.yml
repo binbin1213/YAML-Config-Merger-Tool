@@ -18,7 +18,8 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Restore Angular compiler cache
-        uses: actions/cache@v4
+        id: cache_angular
+        uses: actions/cache/restore@v4
         with:
           path: .angular/cache
           key: angular-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package-lock.json', 'angular.json', 'tsconfig*.json') }}-${{ github.sha }}
@@ -28,6 +29,12 @@ jobs:
       - run: npx tsc --noEmit -p tsconfig.app.json
       - run: npm run build:prod
       - run: npm test -- --watch=false --browsers=ChromeHeadless
+      - name: Save Angular compiler cache
+        if: steps.cache_angular.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .angular/cache
+          key: ${{ steps.cache_angular.outputs.cache-primary-key }}
       - name: Browser smoke test of production bundle
         run: |
           python3 -m http.server 8080 --directory dist/yaml-config-merger-tool/browser > /tmp/studio-http.log 2>&1 &
@@ -52,7 +59,8 @@ jobs:
           path: /tmp/studio-audit*.json
           if-no-files-found: error
       - name: Restore Playwright browser cache
-        uses: actions/cache@v4
+        id: cache_playwright
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-ubuntu24-${{ runner.arch }}-1.51.1
@@ -66,8 +74,15 @@ jobs:
           trap 'kill "$server" || true' EXIT
           for i in $(seq 1 20); do curl -fsS http://localhost:8080/ >/dev/null && break; sleep 1; done
           node /tmp/studio-e2e/e2e.mjs
+      - name: Save Playwright browser cache
+        if: steps.cache_playwright.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.cache_playwright.outputs.cache-primary-key }}
       - name: Restore Mihomo release archive
-        uses: actions/cache@v4
+        id: cache_mihomo
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/studio-mihomo/v1.19.34
           key: mihomo-linux-amd64-v1-1.19.34
@@ -85,6 +100,12 @@ jobs:
           mkdir -p /tmp/mihomo-test
           /tmp/mihomo -t -d /tmp/mihomo-test -f "$PWD/tests/fixtures/basic.yaml"
           /tmp/mihomo -t -d /tmp/mihomo-test -f /tmp/studio-generated.yaml
+      - name: Save Mihomo release archive
+        if: steps.cache_mihomo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/studio-mihomo/v1.19.34
+          key: ${{ steps.cache_mihomo.outputs.cache-primary-key }}
       - name: Security release gate
         run: |
           node -e "const a=require('/tmp/studio-audit.json');const p=require('/tmp/studio-audit-production.json');if(!a.metadata||!p.metadata)process.exit(1);if(a.metadata.vulnerabilities.high||a.metadata.vulnerabilities.critical||p.metadata.vulnerabilities.total)process.exit(1);"
