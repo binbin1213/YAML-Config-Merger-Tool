@@ -3,8 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main, feat/config-studio-v2]
-  pull_request:
-    branches: [main]
+concurrency:
+  group: studio-ci-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
