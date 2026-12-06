@@ -1,0 +1,117 @@
+name: Studio CI
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feat/config-studio-v2]
+    paths-ignore: ['.github/workflows/security-repair.yml']
+concurrency:
+  group: studio-ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Restore Angular compiler cache
+        id: cache_angular
+        uses: actions/cache/restore@v4
+        with:
+          path: .angular/cache
+          key: angular-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package-lock.json', 'angular.json', 'tsconfig*.json') }}-${{ github.sha }}
+          restore-keys: |
+            angular-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package-lock.json', 'angular.json', 'tsconfig*.json') }}-
+      - run: npm ci
+      - run: npx tsc --noEmit -p tsconfig.app.json
+      - run: npm run build:prod
+      - run: npm test -- --watch=false --browsers=ChromeHeadless
+      - name: Save Angular compiler cache
+        if: steps.cache_angular.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .angular/cache
+          key: ${{ steps.cache_angular.outputs.cache-primary-key }}
+      - name: Browser smoke test of production bundle
+        run: |
+          python3 -m http.server 8080 --directory dist/yaml-config-merger-tool/browser > /tmp/studio-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://localhost:8080/ >/dev/null && break; sleep 1; done
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage --virtual-time-budget=10000 --dump-dom http://localhost:8080/ > /tmp/studio-dom.html
+          grep -q '<app-config-merger' /tmp/studio-dom.html
+          grep -q '配置工作台' /tmp/studio-dom.html
+          grep -q '合并配置' /tmp/studio-dom.html
+      - name: Dependency audit (report only)
+        run: |
+          npm audit --json > /tmp/studio-audit.json || true
+          npm audit --omit=dev --json > /tmp/studio-audit-production.json || true
+          node -e "for(const f of ['/tmp/studio-audit.json','/tmp/studio-audit-production.json']){const a=require(f);if(!a.metadata||!a.vulnerabilities)process.exit(1);console.log(f,JSON.stringify(a.vulnerabilities,null,2));}"
+          node -e "const a=require('/tmp/studio-audit.json'); if(!a.metadata) process.exit(1); console.log(a.metadata.vulnerabilities)"
+      - name: Upload full audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit
+          path: /tmp/studio-audit*.json
+          if-no-files-found: error
+      - name: Restore Playwright browser cache
+        id: cache_playwright
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-ubuntu24-${{ runner.arch }}-1.51.1
+      - name: Production browser interactions
+        run: |
+          npm install --prefix /tmp/studio-e2e --no-save playwright@1.51.1
+          cp tests/e2e.mjs /tmp/studio-e2e/e2e.mjs
+          /tmp/studio-e2e/node_modules/.bin/playwright install chromium --with-deps
+          python3 -m http.server 8080 --directory dist/yaml-config-merger-tool/browser >/tmp/studio-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://localhost:8080/ >/dev/null && break; sleep 1; done
+          node /tmp/studio-e2e/e2e.mjs
+      - name: Save Playwright browser cache
+        if: steps.cache_playwright.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.cache_playwright.outputs.cache-primary-key }}
+      - name: Restore Mihomo release archive
+        id: cache_mihomo
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/studio-mihomo/v1.19.34
+          key: mihomo-linux-amd64-v1-1.19.34
+      - name: Mihomo kernel fixture validation
+        run: |
+          mkdir -p ~/.cache/studio-mihomo/v1.19.34
+          archive="$HOME/.cache/studio-mihomo/v1.19.34/mihomo.gz"
+          if ! gzip -t "$archive" 2>/dev/null; then
+            curl -fL --retry 3 https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-amd64-v1-v1.19.34.gz -o "$archive.tmp"
+            gzip -t "$archive.tmp"
+            mv "$archive.tmp" "$archive"
+          fi
+          gzip -dc "$archive" > /tmp/mihomo
+          chmod +x /tmp/mihomo
+          mkdir -p /tmp/mihomo-test
+          /tmp/mihomo -t -d /tmp/mihomo-test -f "$PWD/tests/fixtures/basic.yaml"
+          /tmp/mihomo -t -d /tmp/mihomo-test -f /tmp/studio-generated.yaml
+      - name: Save Mihomo release archive
+        if: steps.cache_mihomo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/studio-mihomo/v1.19.34
+          key: ${{ steps.cache_mihomo.outputs.cache-primary-key }}
+      - name: Security release gate
+        run: |
+          node -e "const a=require('/tmp/studio-audit.json');const p=require('/tmp/studio-audit-production.json');if(!a.metadata||!p.metadata)process.exit(1);if(a.metadata.vulnerabilities.high||a.metadata.vulnerabilities.critical||p.metadata.vulnerabilities.total)process.exit(1);"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-preview
+          path: dist/yaml-config-merger-tool/browser
+          if-no-files-found: error

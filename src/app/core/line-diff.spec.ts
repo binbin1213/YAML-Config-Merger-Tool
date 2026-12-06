@@ -1,0 +1,1 @@
+import {lineDiff} from './line-diff';describe('line diff',()=>{it('shows insertions and deletions',()=>expect(lineDiff('a\nb','a\nc').map(x=>x.kind)).toEqual([' ','-','+']));});

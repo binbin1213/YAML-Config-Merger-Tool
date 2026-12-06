@@ -1,0 +1,2 @@
+import {healthCheck} from './health-check';
+describe('health check',()=>{it('flags invalid ports and open controller',()=>expect(healthCheck('mixed-port: 70000\nexternal-controller: 0.0.0.0:9090').length).toBe(2));it('flags unknown rule targets',()=>expect(healthCheck('rules: ["MATCH,missing"]').join('')).toContain('missing'));});

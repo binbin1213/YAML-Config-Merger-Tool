@@ -1,0 +1,42 @@
+name: Apply verified Angular migration
+on:
+  push:
+    branches: [feat/config-studio-v2]
+    paths: ['.github/workflows/apply-migration.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: angular-migration
+          run-id: 47625828808
+          github-token: ${{ github.token }}
+          path: /tmp/migration
+      - name: Apply exact migration patch
+        run: |
+          git merge-base --is-ancestor 4e11509624d5c8cc3e44165e348bcf8b082f809c HEAD
+          git diff --exit-code 4e11509624d5c8cc3e44165e348bcf8b082f809c HEAD -- angular.json package.json package-lock.json src/ tsconfig.json tsconfig.app.json tsconfig.spec.json
+          git apply --check /tmp/migration/tmp/migration.patch
+          git apply /tmp/migration/tmp/migration.patch
+          git diff --stat
+          node -e "const p=require('./package.json'); const l=require('./package-lock.json'); if(!p.dependencies['@angular/core'].includes('21.2.27') || l.packages['node_modules/@angular/core'].version !== '21.2.27') process.exit(1)"
+          git config user.name "Studio migration"
+          git config user.email "studio-migration@users.noreply.github.com"
+          git add -- angular.json package.json package-lock.json src/ tsconfig*.json
+          git commit -m "Apply verified Angular 21 migration and dependency lockfile"
+          git push origin HEAD:refs/heads/feat/config-studio-v2
+      - name: Trigger complete Studio CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref feat/config-studio-v2

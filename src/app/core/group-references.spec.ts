@@ -1,0 +1,2 @@
+import { rewriteGroupReferences } from './group-references';
+describe('group rename',()=>{it('rewrites exact references and rule targets',()=>{const c={'proxy-groups':[{proxies:['OLD','OLD2']}],rules:['MATCH,OLD','DOMAIN,x,OLD,no-resolve','DOMAIN,OLD,DIRECT']};rewriteGroupReferences(c,new Map([['OLD','NEW']]));expect(c['proxy-groups'][0].proxies).toEqual(['NEW','OLD2']);expect(c.rules).toEqual(['MATCH,NEW','DOMAIN,x,NEW,no-resolve','DOMAIN,OLD,DIRECT']);});});
