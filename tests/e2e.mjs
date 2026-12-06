@@ -4,6 +4,7 @@ try {
  const page=await browser.newPage({viewport:{width:1280,height:800},acceptDownloads:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8080/');
+ await page.getByRole('button',{name:'订阅 1',exact:true}).click();
  await page.getByRole('textbox',{name:'订阅 1'}).fill('proxies:\n  - name: TEST-SS\n    type: ss\n    server: 192.0.2.1\n    port: 443\n    cipher: aes-128-gcm\n    password: fixture-only\n');
  await page.getByRole('button',{name:'合并配置',exact:true}).click();
  await page.locator('pre').filter({hasText:'TEST-SS'}).waitFor();

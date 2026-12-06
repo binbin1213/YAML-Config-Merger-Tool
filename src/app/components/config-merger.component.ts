@@ -17,6 +17,7 @@ export class ConfigMergerComponent {
   result: MergeResult | null = null;
   error = '';
   section = 'workspace';
+  activeFile = -1;
   search = '';
   revision = 0;
   theme = 'dark';
