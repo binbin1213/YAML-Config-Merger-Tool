@@ -25,6 +25,11 @@ try {
  if(await page.locator('.node').filter({hasText:'RC-TEST-SS'}).count())throw Error('undo failed');
  await page.getByRole('button',{name:'☀ 浅色'}).click();
  await page.locator('.studio.light').waitFor();
+ for(const name of ['✓ 配置校验','▤ 模板管理','◇ 策略组编辑','⇄ 配置差异','◷ 配置历史','▦ 配置工作台']){
+ await page.getByRole('button',{name,exact:true}).click();
+ const top=await page.locator('main header').boundingBox();
+ if(!top||Math.abs(top.y)>2)throw Error('header not top aligned: '+name);
+ }
  await page.setViewportSize({width:390,height:844});
  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2))throw Error('mobile horizontal overflow');
  if(errors.length)throw Error(errors.join('; '));
